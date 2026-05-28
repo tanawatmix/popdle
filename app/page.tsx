@@ -1,64 +1,108 @@
 "use client";
-import { useState, useMemo, useEffect } from "react";
+
+import { useEffect, useMemo, useState } from "react";
+import GuessTable from "./components/GuessTable";
 import Header from "./components/Header";
 import HintSection from "./components/HintSection";
 import SearchBox from "./components/SearchBox";
-import GuessTable from "./components/GuessTable";
-import { Idol } from "./types";
+import StatsBar from "./components/StatsBar";
+import WinModal from "./components/WinModal";
 import { IDOL_DB } from "./data/idols";
+import { Idol } from "./types";
 
 export default function Kpopdle() {
   const [search, setSearch] = useState("");
   const [guesses, setGuesses] = useState<Idol[]>([]);
   const [isWon, setIsWon] = useState(false);
+  const [isLost, setIsLost] = useState(false);
+  const [hintsAvailable, setHintsAvailable] = useState(0);
   const [targetIdol, setTargetIdol] = useState<Idol | null>(null);
 
+  const getRandomIdol = (excludeId?: string) => {
+    const pool = excludeId
+      ? IDOL_DB.filter((idol) => idol.id !== excludeId)
+      : IDOL_DB;
+    const randomIndex = Math.floor(Math.random() * pool.length);
+    return pool[randomIndex];
+  };
+
   useEffect(() => {
-    const randomIndex = Math.floor(Math.random() * IDOL_DB.length);
-    setTargetIdol(IDOL_DB[randomIndex]);
+    setTargetIdol(getRandomIdol());
   }, []);
 
   const filteredIdols = useMemo(() => {
     if (!search.trim()) return [];
     return IDOL_DB.filter(
       (idol) =>
-        idol.name.toLowerCase().includes(search.toLowerCase()) &&
+        (idol.name.toLowerCase().includes(search.toLowerCase()) ||
+          idol.group.toLowerCase().includes(search.toLowerCase())) &&
         !guesses.find((g) => g.id === idol.id)
     );
   }, [search, guesses]);
 
   const handleGuess = (idol: Idol) => {
-    if (!targetIdol) return;
-    setGuesses([idol, ...guesses]);
+    if (!targetIdol || isWon || isLost) return;
+    const nextGuesses = [idol, ...guesses];
+    setGuesses(nextGuesses);
     setSearch("");
-    if (idol.id === targetIdol.id) setIsWon(true);
+    if (idol.id === targetIdol.id) {
+      setIsWon(true);
+      return;
+    }
+
+    if (nextGuesses.length >= 10) {
+      setIsLost(true);
+    }
+  };
+
+  const handleResetGame = () => {
+    setTargetIdol((prev) => getRandomIdol(prev?.id));
+    setGuesses([]);
+    setSearch("");
+    setIsWon(false);
+    setIsLost(false);
+    setHintsAvailable(0);
   };
 
   if (!targetIdol) {
-    return <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">Loading...</div>;
+    return (
+      <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
+        Loading...
+      </main>
+    );
   }
 
   return (
-    <main className="min-h-screen bg-slate-900 text-slate-50 font-sans p-10 px-5">
-      <div className="max-w-3xl mx-auto">
+    <main className="min-h-screen bg-slate-950 text-slate-100 py-3 sm:py-6 px-3 sm:px-5">
+      <div className="max-w-4xl mx-auto">
         <Header />
-        <HintSection targetIdol={targetIdol} guessesCount={guesses.length} isWon={isWon} />
-        
-        {!isWon ? (
-          <SearchBox 
-            search={search} 
-            setSearch={setSearch} 
-            filteredIdols={filteredIdols} 
-            handleGuess={handleGuess} 
+        <StatsBar guessesCount={guesses.length} hintsAvailable={hintsAvailable} />
+        <HintSection
+          targetIdol={targetIdol}
+          guessesCount={guesses.length}
+          isWon={isWon || isLost}
+          onHintUnlockedChange={setHintsAvailable}
+        />
+
+        {!isWon && !isLost && (
+          <SearchBox
+            search={search}
+            setSearch={setSearch}
+            filteredIdols={filteredIdols}
+            handleGuess={handleGuess}
           />
-        ) : (
-          <div className="text-center p-5 bg-emerald-400/10 border-2 border-emerald-400 rounded-2xl mb-8 animate-bounce">
-            <h2 className="text-emerald-400 text-2xl font-bold m-0">🎉 เก่งมาก! ตอบถูกใน {guesses.length} ครั้ง 🎉</h2>
-          </div>
         )}
 
         {guesses.length > 0 && <GuessTable guesses={guesses} targetIdol={targetIdol} />}
       </div>
+
+      <WinModal
+        isOpen={isWon || isLost}
+        isWon={isWon}
+        guessesCount={guesses.length}
+        targetIdol={targetIdol}
+        onResetGame={handleResetGame}
+      />
     </main>
   );
 }

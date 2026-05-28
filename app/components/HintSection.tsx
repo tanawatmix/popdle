@@ -1,33 +1,41 @@
-import { useState, useEffect } from "react";
+import { ReactNode, useState, useEffect } from "react";
 import { Idol } from "../types";
+import { BuildingIcon, FolderIcon, HintIcon, SunIcon } from "./Icons";
 
 interface HintSectionProps {
   targetIdol: Idol;
   guessesCount: number;
   isWon: boolean;
+  onHintUnlockedChange: (count: number) => void;
 }
 
-export default function HintSection({ targetIdol, guessesCount, isWon }: HintSectionProps) {
+export default function HintSection({ targetIdol, guessesCount, isWon, onHintUnlockedChange }: HintSectionProps) {
   const [revealGen, setRevealGen] = useState(false);
   const [revealAgency, setRevealAgency] = useState(false);
   const [revealPhoto, setRevealPhoto] = useState(false);
-  
-  // State สำหรับกำหนดว่าจะสุ่มได้คำใบ้ "ตา" หรือ "ปาก" สำหรับรอบนั้นๆ
   const [photoType, setPhotoType] = useState<"eyes" | "lips">("eyes");
 
+  const isGenUnlocked = guessesCount >= 2 || isWon;
+  const isAgencyUnlocked = guessesCount >= 4 || isWon;
+  const isPhotoUnlocked = guessesCount >= 6 || isWon;
+
   useEffect(() => {
-    // ทุกครั้งที่เปลี่ยนตัวละครเป้าหมาย ให้สุ่มว่าจะใบ้ ตา หรือ ปาก
+    // นับจำนวนคำใบ้ที่ถูกปลดล็อกจริงและพร้อมให้กดดู
+    let availableCount = 0;
+    if (isGenUnlocked) availableCount++;
+    if (isAgencyUnlocked) availableCount++;
+    if (isPhotoUnlocked) availableCount++;
+    onHintUnlockedChange(availableCount);
+  }, [guessesCount, isWon, isGenUnlocked, isAgencyUnlocked, isPhotoUnlocked]);
+
+  useEffect(() => {
     const types: ("eyes" | "lips")[] = ["eyes", "lips"];
-    const randomType = types[Math.floor(Math.random() * types.length)];
-    setPhotoType(randomType);
-    
-    // Reset สถานะการเปิดคำใบ้เมื่อเริ่มเกมใหม่
+    setPhotoType(types[Math.floor(Math.random() * types.length)]);
     setRevealGen(false);
     setRevealAgency(false);
     setRevealPhoto(false);
   }, [targetIdol]);
 
-  // เปิดคำใบ้ทั้งหมดอัตโนมัติเมื่อชนะ
   useEffect(() => {
     if (isWon) {
       setRevealGen(true);
@@ -37,62 +45,52 @@ export default function HintSection({ targetIdol, guessesCount, isWon }: HintSec
   }, [isWon]);
 
   return (
-    <div className="bg-white/5 p-6 rounded-2xl border border-slate-700 mb-8">
-      <h2 className="text-sm text-slate-300 mb-4 text-center uppercase tracking-widest font-bold">
-        💡 Game Hints
-      </h2>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 justify-center">
+    <div className="bg-slate-900/30 border border-slate-800/80 rounded-2xl p-3 sm:p-6 mb-4 sm:mb-6 select-none">
+      <div className="text-xs text-slate-400 font-semibold mb-3 sm:mb-5 flex items-center justify-center gap-1.5">
+        <HintIcon size={14} />
+        คำใบ้ 3 ประการ
+      </div>
+      <div className="flex sm:grid sm:grid-cols-3 gap-3 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 snap-x snap-mandatory">
         
         {/* Hint 1: Gen */}
-        <TextHintBox
-          title="คำใบ้ 1: เจนของวง"
-          value={targetIdol.gen}
-          isUnlocked={guessesCount >= 2 || isWon}
-          isRevealed={revealGen}
-          onReveal={() => setRevealGen(true)}
-          requiredGuesses={2 - guessesCount}
+        <HintBox
+          icon={<SunIcon size={14} />} title="เจนของวง" value={targetIdol.gen}
+          isUnlocked={isGenUnlocked} isRevealed={revealGen}
+          onReveal={() => setRevealGen(true)} requiredCount={2 - guessesCount}
         />
 
-        {/* Hint 2: agency */}
-        <TextHintBox
-          title="คำใบ้ 2: ค่าย"
-          value={targetIdol.agency}
-          isUnlocked={guessesCount >= 4 || isWon}
-          isRevealed={revealAgency}
-          onReveal={() => setRevealAgency(true)}
-          requiredGuesses={4 - guessesCount}
+        {/* Hint 2: Agency */}
+        <HintBox
+          icon={<BuildingIcon size={14} />} title="สังกัดค่าย" value={targetIdol.agency}
+          isUnlocked={isAgencyUnlocked} isRevealed={revealAgency}
+          onReveal={() => setRevealAgency(true)} requiredCount={4 - guessesCount}
         />
 
-        {/* Hint 3: Photo Partial (ตา หรือ ปาก) */}
-        <div className="flex flex-col items-center bg-slate-800 p-4 rounded-xl border border-slate-600 min-h-30 justify-center">
-          <span className="text-xs text-pink-400 font-bold mb-2">
-            คำใบ้ 3: รูปบางส่วน ({isWon ? "เฉลยหน้าเต็ม" : photoType === "eyes" ? "ดวงตา" : "ริมฝีปาก"})
-          </span>
-          
-          {!(guessesCount >= 6 || isWon) ? (
-            <span className="text-xs text-slate-500 text-center">
-              ผิดอีก <strong className="text-rose-500 text-sm">{6 - guessesCount}</strong> ครั้ง
-            </span>
+        {/* Hint 3: Photo Partial */}
+        <div className="min-w-[210px] sm:min-w-0 snap-start bg-slate-900/60 border border-slate-800/60 rounded-xl p-3 sm:p-5 flex flex-col items-center justify-center min-h-24 sm:min-h-30">
+          <div className="text-xs font-bold text-slate-400 flex items-center gap-1.5 mb-2">
+            <FolderIcon size={14} />
+            {isWon ? "เฉลย" : photoType === "eyes" ? "ดวงตา" : "ริมฝีปาก"}
+          </div>
+          {!isPhotoUnlocked ? (
+            <div className="text-center">
+              <div className="text-xl sm:text-2xl font-black text-pink-500/90 mb-1">{6 - guessesCount}</div>
+              <div className="text-[10px] text-slate-500">ครั้งอีก เพื่อปลดล็อก</div>
+            </div>
           ) : revealPhoto ? (
-            <div className="w-24 h-24 rounded-xl overflow-hidden border-2 border-pink-400 bg-slate-900">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border-2 border-pink-500/30 bg-slate-950 shadow-inner">
               <img 
-                src={targetIdol.img} 
-                alt="Partial Hint" 
+                src={targetIdol.img} alt="Partial Hint" 
                 className="w-full h-full object-cover transition-all duration-500"
                 style={{ 
-                  transform: isWon ? "none" : "scale(3)", 
-                  objectPosition: isWon 
-                    ? "center" 
-                    : photoType === "eyes" ? "center 25%" : "center 75%" 
+                  transform: isWon ? "none" : "scale(3.5)", 
+                  objectPosition: isWon ? "center" : photoType === "eyes" ? "center 25%" : "center 75%" 
                 }} 
               />
             </div>
           ) : (
-            <button 
-              onClick={() => setRevealPhoto(true)} 
-              className="bg-sky-400 text-slate-900 px-4 py-2 rounded-lg text-xs font-bold hover:bg-sky-300 transition-colors"
-            >
-              👁️ เปิดรูปภาพใบ้
+            <button onClick={() => setRevealPhoto(true)} className="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs transition-all active:scale-95 shadow-md shadow-sky-500/10">
+              เปิดคำใบ้รูป
             </button>
           )}
         </div>
@@ -102,22 +100,40 @@ export default function HintSection({ targetIdol, guessesCount, isWon }: HintSec
   );
 }
 
-function TextHintBox({ title, value, isUnlocked, isRevealed, onReveal, requiredGuesses }: any) {
+function HintBox({
+  icon,
+  title,
+  value,
+  isUnlocked,
+  isRevealed,
+  onReveal,
+  requiredCount,
+}: {
+  icon: ReactNode;
+  title: string;
+  value: string;
+  isUnlocked: boolean;
+  isRevealed: boolean;
+  onReveal: () => void;
+  requiredCount: number;
+}) {
   return (
-    <div className="flex flex-col items-center bg-slate-800 p-4 rounded-xl border border-slate-600 min-h-30 justify-center">
-      <span className="text-xs text-pink-400 font-bold mb-2">{title}</span>
+    <div className="min-w-[210px] sm:min-w-0 snap-start bg-slate-900/60 border border-slate-800/60 rounded-xl p-3 sm:p-5 flex flex-col items-center justify-center min-h-24 sm:min-h-30 text-center">
+      <div className="text-xs font-bold text-slate-400 flex items-center gap-1.5 mb-2">
+        <span>{icon}</span> {title}
+      </div>
       {!isUnlocked ? (
-        <span className="text-xs text-slate-500 text-center">
-          ผิดอีก <strong className="text-rose-500 text-sm">{requiredGuesses}</strong> ครั้ง
-        </span>
+        <div>
+          <div className="text-xl sm:text-2xl font-black text-pink-500/90 mb-1">{requiredCount}</div>
+          <div className="text-[10px] text-slate-500">ครั้งอีก เพื่อปลดล็อก</div>
+        </div>
       ) : isRevealed ? (
-        <span className="text-lg font-black text-emerald-400">{value}</span>
+        <div className="text-sm sm:text-base font-black text-emerald-400 px-2 py-1 tracking-wide animate-fade-in">
+          {value}
+        </div>
       ) : (
-        <button 
-          onClick={onReveal} 
-          className="bg-sky-400 text-slate-900 px-4 py-2 rounded-lg text-xs font-bold hover:bg-sky-300 transition-colors"
-        >
-          🔓 เปิดดู
+        <button onClick={onReveal} className="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs transition-all active:scale-95 shadow-md shadow-sky-500/10">
+          เปิดดูข้อมูล
         </button>
       )}
     </div>

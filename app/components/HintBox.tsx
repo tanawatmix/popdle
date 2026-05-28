@@ -1,3 +1,5 @@
+import { EyeIcon, LipsIcon } from "./Icons";
+
 interface HintBoxProps {
   img: string;
   isUnlocked: boolean;
@@ -31,7 +33,11 @@ export default function HintBox({ img, isUnlocked, isRevealed, onReveal, isWon, 
           onClick={onReveal} 
           className="bg-sky-400 text-slate-900 px-4 py-2 rounded-lg font-bold w-4/5 text-center leading-snug hover:bg-sky-300 transition-colors"
         >
-          {label === "ตา" ? "👁️" : "👄"}<br/>กดดูคำใบ้
+          <span className="inline-flex justify-center mb-1">
+            {label === "ตา" ? <EyeIcon size={16} /> : <LipsIcon size={16} />}
+          </span>
+          <br />
+          กดดูคำใบ้
         </button>
       )}
     </div>
